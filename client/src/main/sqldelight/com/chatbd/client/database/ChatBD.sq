@@ -1,0 +1,127 @@
+-- User cache
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY,
+    username TEXT NOT NULL,
+    display_name TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'OFFLINE',
+    created_at TEXT NOT NULL
+);
+
+-- Message cache
+CREATE TABLE IF NOT EXISTS messages (
+    id INTEGER PRIMARY KEY,
+    sender_id INTEGER NOT NULL,
+    content TEXT NOT NULL,
+    timestamp TEXT NOT NULL,
+    message_type TEXT NOT NULL,
+    recipient_id INTEGER,
+    room_id INTEGER
+);
+
+-- Room cache
+CREATE TABLE IF NOT EXISTS rooms (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT,
+    created_by INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    member_count INTEGER NOT NULL DEFAULT 0
+);
+
+-- Session storage
+CREATE TABLE IF NOT EXISTS session (
+    id INTEGER PRIMARY KEY DEFAULT 1,
+    token TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
+    username TEXT NOT NULL
+);
+
+-- Pending file transfers
+CREATE TABLE IF NOT EXISTS file_transfers (
+    transfer_id TEXT PRIMARY KEY,
+    offer_id TEXT NOT NULL,
+    sender_id INTEGER NOT NULL,
+    receiver_id INTEGER NOT NULL,
+    filename TEXT NOT NULL,
+    total_bytes INTEGER NOT NULL,
+    bytes_transferred INTEGER NOT NULL DEFAULT 0,
+    sha256 TEXT NOT NULL,
+    status TEXT NOT NULL,
+    local_path TEXT
+);
+
+-- Queries
+
+getUserById:
+SELECT * FROM users WHERE id = ?;
+
+getAllUsers:
+SELECT * FROM users ORDER BY username;
+
+getOnlineUsers:
+SELECT * FROM users WHERE status != 'OFFLINE' ORDER BY username;
+
+insertUser:
+INSERT OR REPLACE INTO users (id, username, display_name, status, created_at)
+VALUES (?, ?, ?, ?, ?);
+
+updateUserStatus:
+UPDATE users SET status = ? WHERE id = ?;
+
+getMessagesForDm:
+SELECT * FROM messages
+WHERE message_type = 'DM'
+AND ((sender_id = :userId AND recipient_id = :withUserId)
+     OR (sender_id = :withUserId AND recipient_id = :userId))
+ORDER BY timestamp DESC
+LIMIT :limit;
+
+getMessagesForRoom:
+SELECT * FROM messages
+WHERE message_type = 'ROOM' AND room_id = ?
+ORDER BY timestamp DESC
+LIMIT ?;
+
+insertMessage:
+INSERT OR REPLACE INTO messages (id, sender_id, content, timestamp, message_type, recipient_id, room_id)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+getRoomById:
+SELECT * FROM rooms WHERE id = ?;
+
+getAllRooms:
+SELECT * FROM rooms ORDER BY name;
+
+insertRoom:
+INSERT OR REPLACE INTO rooms (id, name, description, created_by, created_at, member_count)
+VALUES (?, ?, ?, ?, ?, ?);
+
+getSession:
+SELECT * FROM session WHERE id = 1;
+
+saveSession:
+INSERT OR REPLACE INTO session (id, token, user_id, username)
+VALUES (1, ?, ?, ?);
+
+clearSession:
+DELETE FROM session WHERE id = 1;
+
+getTransfer:
+SELECT * FROM file_transfers WHERE transfer_id = ?;
+
+getAllTransfers:
+SELECT * FROM file_transfers ORDER BY filename;
+
+insertTransfer:
+INSERT OR REPLACE INTO file_transfers
+(transfer_id, offer_id, sender_id, receiver_id, filename, total_bytes, bytes_transferred, sha256, status, local_path)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+updateTransferProgress:
+UPDATE file_transfers SET bytes_transferred = ?, status = ? WHERE transfer_id = ?;
+
+deleteTransfer:
+DELETE FROM file_transfers WHERE transfer_id = ?;
+
+clearAll:
+DELETE FROM users;
